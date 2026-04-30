@@ -1,118 +1,84 @@
 # Brain Persistence
 
-Trained movement networks are saved to disk as JSON and can be loaded, reset, or inspected via commands. Invalid or corrupt brain files do not crash the server — the bot falls back to legacy movement.
+Movement-controller persistence uses a bank, not a single primary brain file.
+The bank is safe to partially load: bad specialist files can be quarantined while
+valid brains and `general_fallback` continue working.
 
-## File location
+## Layout
 
-Default path: `plugins/TerminatorPlus/ai/brain.json`
+Default data folder layout:
 
-Configurable via `ai.movement-network.brain-path` in `config.yml`. The path is relative to the plugin's data folder.
+```text
+plugins/TerminatorPlus/
+  ai/brain.json                         # legacy import source
+  ai/movement/manifest.json
+  ai/movement/brains/general.json
+  ai/movement/brains/melee.json
+  ai/movement/brains/mace.json
+  ai/movement/brains/trident_ranged.json
+  ai/movement/brains/spear_melee.json
+  ai/movement/brains/mobility.json
+  ai/movement/brains/explosive_survival.json
+  ai/movement/brains/projectile_ranged.json
+```
 
-The plugin auto-loads `brain.json` on startup. Bots spawned via `/ai movement` use the loaded brain immediately. `/bot create` bots do not use the brain — they always spawn with no network attached.
+`ai/brain.json` is only the legacy import path. Compatible legacy brains import
+as `general_fallback`; new saves write the manifest and per-brain files.
+
+## Manifest
+
+The manifest records:
+
+- manifest schema version
+- observation schema hash
+- action schema hash
+- default brain name
+- routing table version
+- training build version
+- route-to-file mapping
+- legacy import metadata
+
+## Brain Files
+
+Each brain file records:
+
+- brain name and `MovementBranchFamily`
+- observation/action schema hashes
+- layer shape, input/output counts, parameter count, activation metadata
+- weights
+- normalization metadata
+- training generation, best fitness, average fitness
+- rollout and per-family reward metrics
 
 ## Commands
 
-### `/ai brain status`
-Show the current brain state: whether a brain is loaded, its generation, best fitness, average fitness, shape, and metadata.
+`/ai brain status` shows manifest path, schema hashes, route table version,
+fallback brain, missing optional experts, configured loadout mix, curriculum
+family, and active session.
 
-### `/ai brain save`
-Save the current best movement network to disk. Safe to run mid-training. Overwrites the existing file.
+`/ai brain load` reloads the manifest and valid per-brain files.
 
-### `/ai brain load`
-Load a brain from the file on disk. Validates schema version, mode, and network shape before accepting.
+`/ai brain save [bot-name]` saves the loaded bank, or the named
+movement-controller bot's bank.
 
-### `/ai brain reset`
-Generate a fresh random brain. If an existing brain file is present, it is **backed up** before the reset (the backup filename includes a timestamp).
+`/ai brain reset` creates a fresh random `general_fallback` bank and backs up
+existing files.
 
-## File format
+## Validation and Quarantine
 
-```json
-{
-  "schemaVersion": 1,
-  "mode": "movement-controller",
-  "inputSchema": "MovementInput:v1:30",
-  "outputSchema": "MovementOutput:v1:8",
-  "shape": [30, 32, 24, 8],
-  "weights": [[[...]]],
-  "biases": [[...]],
-  "training": {
-    "generation": 42,
-    "bestFitness": 1523.7,
-    "averageFitness": 891.2,
-    "timestamp": "2026-04-28T14:30:00Z",
-    "configHash": "a1b2c3d4",
-    "loadoutMix": "sword=1, mace=1, trident=1",
-    "source": "movement-training"
-  }
-}
-```
+Loading validates manifest schema, observation/action schema hashes, brain schema,
+family compatibility, network shape, parameter count, finite weights, and network
+integrity. Incompatible files are backed up or quarantined when
+`ai.movement.bank.quarantine-bad-files` is true.
 
-### Fields
+Missing or incompatible specialist brains route through `general_fallback`.
+Missing or incompatible fallback data causes the loader to generate a fresh safe
+fallback.
 
-| Field | Purpose |
-| --- | --- |
-| `schemaVersion` | File format version (currently 1) |
-| `mode` | Must be `"movement-controller"` for movement brains |
-| `inputSchema` | Input format identifier with count |
-| `outputSchema` | Output format identifier with count |
-| `shape` | Layer dimensions array (e.g. [30, 32, 24, 8]) |
-| `weights` | 3D array: [layer][node][input] |
-| `biases` | 2D array: [layer][node] |
-| `training.generation` | Generation number when saved |
-| `training.bestFitness` | Best fitness score at save time |
-| `training.averageFitness` | Population average fitness at save time |
-| `training.timestamp` | ISO 8601 save timestamp |
-| `training.configHash` | Hash of training config for compatibility tracking |
-| `training.loadoutMix` | Loadout pool and weights used during training |
-| `training.source` | How the brain was created: `"movement-training"`, `"reset"`, or `"manual"` |
+## Evaluation Reports
 
-## Validation on load
+`/ai evaluate ...` writes reports under
+`plugins/TerminatorPlus/ai/movement/evaluations/`. Reports include manifest and
+schema information, route fallback state, seed/scenario metadata, active branch
+family distribution, loadout distribution, and reward component summaries.
 
-When loading a brain file, the following checks run:
-
-1. **Schema version** — must match the current version (1).
-2. **Mode** — must be `"movement-controller"`.
-3. **Shape** — layer dimensions must match the expected network shape from config (`[input-size, ...hidden-layers, output-size]`).
-4. **Weights and biases** — all values must be finite (no NaN or infinity).
-5. **Network integrity** — the loaded network must pass `MovementNetwork.validate()`.
-
-If any check fails, the load is rejected with a descriptive message and the bot falls back to legacy movement or a random network.
-
-## Missing file behavior
-
-If the brain file doesn't exist:
-
-- `/ai brain load` reports that no file was found. Bots use legacy movement or a random network.
-- `/ai brain save` creates the file and any parent directories.
-- `/ai brain status` reports no brain loaded.
-- Training sessions start with a random population regardless.
-
-## Corrupt file behavior
-
-If the brain file exists but is corrupt (malformed JSON, wrong schema, invalid values):
-
-- The load reports the specific validation failure.
-- The bot falls back to legacy movement — no crash, no exception in console.
-- `/ai brain reset` can be used to generate a fresh brain (the corrupt file is backed up first).
-
-## Autosave behavior
-
-When `ai.movement-network.autosave-best-brain` is `true` (default):
-
-- After each training generation, the best network is compared to the previously saved best.
-- If `ai.movement-network.save-only-improved-brain` is `true` (default), the brain is only saved when the new best fitness exceeds the previous best.
-- If `save-only-improved-brain` is `false`, the best brain from every generation is saved.
-
-## Shape compatibility
-
-If you change `ai.movement-network.hidden-layers` in config after training, the saved brain's shape won't match the new expected shape. On load, this triggers a shape mismatch error. Options:
-
-1. Reset the brain with `/ai brain reset` and retrain.
-2. Revert the config to match the saved brain's shape.
-
-The `shape` field in the JSON file records the exact layer dimensions for reference.
-
-## Backups
-
-- `/ai brain reset` creates a timestamped backup of the existing file before overwriting.
-- Manual backups are recommended before changing training config significantly — copy `brain.json` to a safe location.

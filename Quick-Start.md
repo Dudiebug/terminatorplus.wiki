@@ -1,93 +1,85 @@
 # Quick Start
 
-A 60-second tour of TerminatorPlus.
+## Spawn and Equip
 
-## 1. Spawn a bot
-
-```
+```text
 /bot create TestBot
-```
-
-The bot spawns at your feet. Skin defaults to a Mojang lookup of the name.
-
-## 2. Give it a combat loadout
-
-```
 /bot loadout hybrid TestBot
+/bot weapons TestBot
 ```
 
-The `hybrid` loadout gives netherite armor, a sword, a mace, a trident, 16 wind charges, 4 golden apples, and a shield. See [Loadouts](Loadouts) for the full catalog.
+The bot uses `CombatDirector` for combat decisions and the normal legacy
+movement path unless it was spawned by `/ai movement`.
 
-## 3. Watch it fight
+## Edit and Save a Kit
 
-Punch the bot (or set it to target you). It will:
-
-- Attack with the sword at melee range.
-- Jump-smash with the mace when grounded and in range.
-- Sprint and throw the trident from 5--28 blocks away.
-- Lob wind charges beyond 30 blocks.
-- Eat a golden apple when it drops below 40% HP.
-
-## 4. Edit its inventory
-
-```
+```text
 /bot inventory TestBot
-```
-
-A double-chest GUI opens. The top 5 rows mirror the bot's inventory (hotbar, storage, armor, offhand). Edit items, drag in stacks, then close — changes are saved automatically.
-
-## 5. Save a preset
-
-```
 /bot preset save mykit TestBot
-```
-
-A file appears at `plugins/TerminatorPlus/presets/mykit.yml`. It captures every item slot, the selected hotbar index, and behavior settings.
-
-## 6. Apply to a fresh bot
-
-```
 /bot create T2
 /bot preset apply mykit T2
 ```
 
-T2 now mirrors TestBot's loadout.
+## Train Movement
 
-## 7. Check weapon behaviors
-
-```
-/bot weapons
-```
-
-Prints a per-bot summary of which combat behaviors the bot's inventory unlocks.
-
-## 8. Train a movement brain
-
-```
-/ai reinforcement 120 TrainBot
+```text
+/ai reinforcement 120 TrainBot Steve
+/ai brain status
+/ai stop
 ```
 
-Spawns 120 bots with random movement networks. They fight each other while the genetic algorithm evolves better footwork. The CombatDirector still handles all combat decisions — the NN only controls movement.
+Movement training assigns weighted loadouts automatically from
+`ai.training.loadout-mix`. The default `movement_balanced` mix keeps crystal,
+anchor, and all-chaos kits low-weight while still sampling them. You do not
+need to put `movement` in the command; empty mode already means
+movement-controller training.
 
+By default each generation round is capped at 1 minute by
+`ai.training.max-round-minutes`. Add a final minute value to override it for one
+session. Because the optional arguments are positional, keep `movement` or an
+options string in the mode slot when you pass a minute override:
+
+```text
+/ai reinforcement 120 TrainBot Steve movement 5
 ```
-/ai brain status        # check current brain state
-/ai stop                # end the training session
+
+To train a specialist:
+
+```text
+/ai reinforcement 120 TrainBot Steve family=mace:mix=mace_curriculum
 ```
 
-The best brain is autosaved to `brain.json` whenever fitness improves.
+Mixed mode updates every eligible family represented in the loadout mix, but
+only from bots that captured matching route samples for that family. Curriculum
+mode focuses all candidates on the configured family brain.
 
-## 9. Deploy the trained brain
+## Spawn Movement-Bank Bots
 
-```
+```text
 /ai movement 5 Soldier
 ```
 
-Spawns 5 fighting bots that use the trained brain for movement. These are not training bots — they fight normally with the CombatDirector handling combat. `/bot create` bots do not use the brain.
+These are fighting bots, not training bots. The movement bank handles footwork
+only; `CombatDirector` remains responsible for all combat actions.
+
+## Export an Evaluation Report
+
+```text
+/ai evaluate list
+/ai evaluate branch_family_latched all 1337,7331,424242
+```
+
+Reports are written under `plugins/TerminatorPlus/ai/movement/evaluations/` and
+include seed/scenario metadata, schema versions, loadout distribution, active
+branch-family distribution, fallback counts, route switch probes, and reward
+component summaries.
 
 ## Next
 
-- [Commands](Commands) — full command reference
-- [Combat Behaviors](Combat-Behaviors) — how each weapon behavior triggers
-- [Loadouts](Loadouts) — all 15 built-in kits
-- [Movement Network](Movement-Network) — how the movement NN works
-- [AI Training](AI-Training) — training guide and configuration
+- [Commands](Commands)
+- [Loadouts](Loadouts)
+- [Combat Behaviors](Combat-Behaviors)
+- [Movement Network](Movement-Network)
+- [Movement Brain Bank](Movement-Brain-Bank)
+- [AI Training](AI-Training)
+

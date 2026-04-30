@@ -2,59 +2,61 @@
 
 ## Requirements
 
-- **Paper 26.1.2** or **Paper 1.21.11** (version-specific jars are published on the releases page).
-- **Java 25** (matches the Paper runtime).
-- Spigot and CraftBukkit are **not** supported — TerminatorPlus uses Paper-only APIs and NMS internals.
+- Paper 26.1.2. Current 5.2.x release jars are built only for the `mc26.1.2` target.
+- Java 25.
+- Spigot and CraftBukkit are not supported.
 
 ## Install
 
-1. Download the jar matching your server version from the [releases page](https://github.com/Dudiebug/terminatorplus/releases).
-2. Drop `TerminatorPlus-<version>.jar` into your server's `plugins/` directory.
-3. Start (or restart) the server.
-4. Verify the load banner in console — it shows whether your server version matches the build target.
+1. Download the latest `TerminatorPlus-5.2.x-BETA-mc26.1.2.jar` from the releases page.
+2. Drop `TerminatorPlus-<version>.jar` into `plugins/`.
+3. Start or restart the server.
+4. Check the console banner for the server version and required target version.
 
 ## File Layout
 
-After the first run:
+After first run and movement-bank use:
 
-```
+```text
 plugins/
-└── TerminatorPlus/
-    ├── config.yml          # generated on first startup
-    ├── presets/
-    │   └── mykit.yml       # created by /bot preset save
-    └── ai/
-        └── brain.json      # created by /ai brain save
+  TerminatorPlus/
+    config.yml
+    presets/
+      mykit.yml
+    ai/
+      brain.json                         # optional legacy import source
+      movement/
+        manifest.json
+        brains/
+          general.json
+          melee.json
+          mace.json
+          trident_ranged.json
+          spear_melee.json
+          mobility.json
+          explosive_survival.json
+          projectile_ranged.json
+        evaluations/
+          movement-eval-<timestamp>.json
 ```
 
-- `config.yml` — all plugin settings including neural network, training, and fitness configuration.
-- `presets/` — saved bot loadouts as YAML. See [Presets](Presets).
-- `ai/brain.json` — persisted movement network brain. See [Brain Persistence](Brain-Persistence).
+- `config.yml`: movement bank, training, and evaluation defaults.
+- `presets/`: saved bot loadouts.
+- `ai/movement/`: movement brain-bank manifest, per-brain files, and evaluation
+  exports.
+- `ai/brain.json`: legacy import path only.
 
 ## Permissions
 
-The plugin declares three permission nodes (see `plugin.yml`):
-
 | Node | Default | Covers |
 | --- | --- | --- |
-| `terminatorplus.manage` | op | Spawning, loadouts, inventory GUI, presets (save/apply/list), AI training, brain commands |
-| `terminatorplus.admin`  | op | Destructive commands (`reset`, `preset delete`, `combatdebug`) |
-| `terminatorplus.*`      | op | Parent node granting both of the above |
-
-Grant to non-op staff via any permission plugin.
+| `terminatorplus.manage` | op | Spawning, loadouts, inventory GUI, presets, AI training, brain and evaluation commands |
+| `terminatorplus.admin` | op | Destructive or diagnostic commands |
+| `terminatorplus.*` | op | Parent node granting both |
 
 ## First Startup
 
-After the plugin loads for the first time:
-
-1. Review `config.yml` — neural network features are disabled by default for normal bots.
-2. Try `/bot create TestBot` to spawn your first bot.
-3. See [Quick Start](Quick-Start) for a guided walkthrough.
-
-## Troubleshooting
-
-If the plugin fails to load or bots behave unexpectedly:
-
-- Run `/terminatorplus debuginfo` to upload a debug log to mclo.gs.
-- Check that your Paper version matches the jar's target version.
-- See [Troubleshooting](Troubleshooting) for common issues.
+1. Review `config.yml`.
+2. Spawn a bot with `/bot create TestBot`.
+3. Apply a loadout with `/bot loadout hybrid TestBot`.
+4. Use `/ai brain status` to inspect movement-bank state.

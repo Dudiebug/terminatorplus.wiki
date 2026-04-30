@@ -90,28 +90,48 @@ Toggle combat trace logging for specific bots or all bots. Shows telemetry field
 
 ## AI Training (`/ai`)
 
-### `/ai reinforcement <population-size> <name> [skin] [mode]`
+### `/ai reinforcement <population-size> <name> [skin] [mode-or-options] [round-minutes]`
 Begin a training session. Must be run as a player.
 
-- `mode` is `movement-controller` (default) or `legacy`.
+- Empty mode defaults to **movement-controller** training.
+- `mode` may be `movement`, `movement-controller`, `movement_controller`, or `legacy`.
 - In **movement-controller** mode, the NN controls movement only and the CombatDirector handles combat.
 - In **legacy** mode, the NN fully replaces both movement and combat (the original training pipeline).
+- Movement mode automatically samples weighted training loadouts from `ai.training.loadout-mix`.
+- With the default config, each generation round is capped at `1` minute. Pass `[round-minutes]` to override for one session, or set `ai.training.max-round-minutes: 0` for unlimited rounds. Optional arguments are positional, so use `movement` or an options string in the mode slot when passing a minute override.
+- Mixed movement training ranks bots by the family they actually produced route samples for and autosaves eligible specialist brains, subject to `save-only-improved-brain`.
+- Use options such as `family=mace:mix=mace_curriculum` or `movement:family=mace:mix=mace_curriculum` for curriculum runs.
 
 ### `/ai random <amount> <name> [skin] [loc]`
 Spawn bots with random neural networks.
 
 ### `/ai movement <amount> <name> [skin] [loc]`
-Spawn movement-controller bots that use the loaded brain (or a random network if no brain is loaded).
+Spawn movement-controller bots that use the loaded movement brain bank.
 
 ### `/ai brain <status|load|save|reset> [bot-name]`
-Manage movement brain persistence.
+Manage movement brain-bank persistence.
 
 | Subcommand | Effect |
 | --- | --- |
-| `status` | Show current brain state, generation, fitness, and metadata |
-| `load` | Load brain from `brain.json` on disk |
-| `save` | Save the current best brain to disk |
-| `reset` | Generate a fresh random brain (backs up the existing file) |
+| `status` | Show manifest/schema/fallback state, route table version, missing experts, loadout mix, and metadata |
+| `load` | Load the manifest and per-brain files |
+| `save` | Save the current bank, or a named bot's movement bank |
+| `reset` | Generate a fresh `general_fallback` bank and back up existing files |
+
+### `/ai evaluate [variant] [scenario] [seed[,seed...]]`
+Export a movement-brain evaluation report under `ai/movement/evaluations/`.
+
+Useful variants:
+
+| Variant | Status |
+| --- | --- |
+| `general_brain` | Report-only route/fallback probe |
+| `branch_family_latched` | Report-only probe of the current router |
+| `legacy` | Pending live-arena runner |
+| `weapon_family` | Unsupported in the branch-family architecture |
+| `branch_family_no_latch` | Unsupported until latching can be disabled for ablation |
+
+Use `/ai evaluate list` to print all variants and scenarios.
 
 ### `/ai info <bot-name>`
 Display neural network info about a specific bot.

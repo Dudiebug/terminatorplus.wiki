@@ -126,7 +126,7 @@ Enable combat trace logging with `/bot combatdebug <name|all> on`. Available fie
 With the movement-controller neural network active, the flow is:
 
 1. **CombatDirector.plan()** — evaluates the combat situation and produces a **CombatIntent** (desired range, urgency, crit/sprint/hold hints). Does not execute attacks.
-2. **MovementNetwork** — receives the CombatIntent as part of its 30-value input, produces movement outputs.
+2. **MovementBrainRouter / MovementNetwork** receives the CombatIntent as part of its 37-value input with one-hot branch-family fields, then produces movement outputs only.
 3. **MovementOutputApplier** — applies movement to the bot, updates **MovementState**.
 4. **CombatDirector.execute()** — reads MovementState (is the bot sprinting? falling? retreating?) and decides whether to commit to an attack, throw, or wait.
 

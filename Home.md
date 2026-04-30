@@ -1,6 +1,9 @@
 # TerminatorPlus Wiki
 
-TerminatorPlus is a Paper plugin that spawns server-side player bots with combat AI, a full editable inventory, movement neural networks, and a preset system. Each bot is an NMS `ServerPlayer` subclass — it takes and deals real damage, uses real items, and reacts to its surroundings through vanilla mechanics.
+TerminatorPlus 5.2.x is a Paper 26.1.2 plugin that spawns server-side player bots with combat
+AI, editable inventories, movement neural networks, a movement-brain bank, and a
+preset system. Each bot is an NMS `ServerPlayer` subclass: it takes and deals
+real damage, uses real items, and reacts through vanilla mechanics.
 
 ## Pages
 
@@ -10,6 +13,7 @@ TerminatorPlus is a Paper plugin that spawns server-side player bots with combat
 - [Loadouts](Loadouts)
 - [Combat Behaviors](Combat-Behaviors)
 - [Movement Network](Movement-Network)
+- [Movement Brain Bank](Movement-Brain-Bank)
 - [AI Training](AI-Training)
 - [Brain Persistence](Brain-Persistence)
 - [Configuration](Configuration)
@@ -20,21 +24,21 @@ TerminatorPlus is a Paper plugin that spawns server-side player bots with combat
 - [Changelog](Changelog)
 - [Release Notes 5.1.1](Release-Notes-5.1.1)
 
-## What's New in 5.1.1
+## Movement Brain Bank
 
-**Combat reliability (Issue #6)**
-- Vanilla attack ordering fix — `Bot.attack()` calls `getBukkitEntity().attack(entity)` before swing/punch to prevent charge reset before damage.
-- Charge-aware planning — CombatDirector skips attack branches until charge is ready, reducing swing-block spam.
-- Mace recharge planning with custom gravity and required airtime tracking.
-- Mace airborne tracking with ground clip tolerance and velocity-aware horizontal damping.
-- Sweep instrumentation and telemetry cleanup (critPred, sweepPred, chargeAtVanillaAttack, targetHp, etc.).
+- Movement brains are locomotion-only; `CombatDirector` retains full authority
+  over combat.
+- Movement routing uses `MovementBranchFamily`: lock, intent branch, range/role
+  fallback, then `general_fallback`.
+- Brain persistence uses `ai/movement/manifest.json` plus per-family files under
+  `ai/movement/brains/`.
+- Legacy `ai/brain.json` imports as `general_fallback` when compatible.
+- `/ai reinforcement ...` defaults to movement training and automatically samples weighted loadouts from
+  `movement_balanced` or curriculum mixes.
+- Mixed reinforcement trains eligible specialist brains from the same population
+  when those bots captured matching route samples.
+- Training rounds default to a 1-minute cap through
+  `ai.training.max-round-minutes`.
+- `/ai evaluate` exports repeatable seed/scenario reports with route/family
+  distributions and fallback state.
 
-**Movement neural network (Issue #7)**
-- Movement-only neural network — the NN controls footwork (strafing, spacing, sprint/jump timing, approach/retreat). It does **not** control combat decisions.
-- **CombatDirector** retains full authority over weapon selection, attack timing, and combat execution.
-- CombatIntent/MovementState coupling — the Director tells the NN what it wants (range, urgency, crit/sprint/hold hints), and the NN reports its movement state back for timing validation.
-- In-JVM genetic algorithm training with tournament selection, uniform crossover, and adaptive mutation.
-- Brain persistence — trained networks save to `brain.json` with schema validation and safe fallback.
-- Configurable training loadout mixing for generalized movement learning.
-- Legacy movement and full-replacement NN modes remain available.
-- Non-NN bots are unaffected.
